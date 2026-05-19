@@ -99,7 +99,7 @@ function setGenerating(active) {
 
 const LOADING_MESSAGES = [
   "Analyzing product brief…",
-  "Crafting slogans with Grok-3…",
+  "Crafting slogans…",
   "Adapting to platforms…",
   "Optimizing for conversions…",
   "Finalizing copy variations…"
@@ -146,19 +146,28 @@ function renderResults(data) {
     content.appendChild(buildSection("slogans", "✦ Slogans", r.slogans.length, buildSlogans(r.slogans)));
   }
 
-  // Google Ads
+  // Google Ads — show all variations
   if (r.google?.length) {
-    content.appendChild(buildSection("google", "Google Ads", r.google.length, buildGoogleAds(r.google)));
+    const validGoogle = r.google.filter(ad => !ad.error);
+    if (validGoogle.length) {
+      content.appendChild(buildSection("google", "Google Ads", validGoogle.length, buildGoogleAds(validGoogle)));
+    }
   }
 
-  // Instagram
+  // Instagram — show all variations
   if (r.instagram?.length) {
-    content.appendChild(buildSection("instagram", "Instagram", r.instagram.length, buildInstagram(r.instagram)));
+    const validInsta = r.instagram.filter(ad => !ad.error);
+    if (validInsta.length) {
+      content.appendChild(buildSection("instagram", "Instagram", validInsta.length, buildInstagram(validInsta)));
+    }
   }
 
-  // Facebook
+  // Facebook — show all variations
   if (r.facebook?.length) {
-    content.appendChild(buildSection("facebook", "Facebook", r.facebook.length, buildFacebook(r.facebook)));
+    const validFb = r.facebook.filter(ad => !ad.error);
+    if (validFb.length) {
+      content.appendChild(buildSection("facebook", "Facebook", validFb.length, buildFacebook(validFb)));
+    }
   }
 
   // Tips
@@ -219,9 +228,12 @@ function buildSlogans(slogans) {
 }
 
 function buildGoogleAds(ads) {
-  const wrap = document.createElement("div"); wrap.style.display = "flex"; wrap.style.flexDirection = "column"; wrap.style.gap = "12px";
+  const wrap = document.createElement("div");
+  wrap.style.display = "flex";
+  wrap.style.flexDirection = "column";
+  wrap.style.gap = "12px";
+
   ads.forEach((ad, i) => {
-    if (ad.error) return;
     const card = createAdCard(i + 1, ad, "google");
     const body = card.querySelector(".ad-card-body");
 
@@ -257,9 +269,12 @@ function buildGoogleAds(ads) {
 }
 
 function buildInstagram(ads) {
-  const wrap = document.createElement("div"); wrap.style.display = "flex"; wrap.style.flexDirection = "column"; wrap.style.gap = "12px";
+  const wrap = document.createElement("div");
+  wrap.style.display = "flex";
+  wrap.style.flexDirection = "column";
+  wrap.style.gap = "12px";
+
   ads.forEach((ad, i) => {
-    if (ad.error) return;
     const card = createAdCard(i + 1, ad, "instagram");
     const body = card.querySelector(".ad-card-body");
 
@@ -295,9 +310,12 @@ function buildInstagram(ads) {
 }
 
 function buildFacebook(ads) {
-  const wrap = document.createElement("div"); wrap.style.display = "flex"; wrap.style.flexDirection = "column"; wrap.style.gap = "12px";
+  const wrap = document.createElement("div");
+  wrap.style.display = "flex";
+  wrap.style.flexDirection = "column";
+  wrap.style.gap = "12px";
+
   ads.forEach((ad, i) => {
-    if (ad.error) return;
     const card = createAdCard(i + 1, ad, "facebook");
     const body = card.querySelector(".ad-card-body");
 
@@ -455,7 +473,6 @@ function renderHistory() {
       </div>`;
     card.querySelector("[data-id]").addEventListener("click", () => {
       lastResult = item.data;
-      // Switch to generate tab and show results
       document.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
       document.querySelectorAll(".tab-panel").forEach(p => { p.classList.remove("active"); p.classList.add("hidden"); });
       document.querySelector('.pill[data-tab="generate"]').classList.add("active");

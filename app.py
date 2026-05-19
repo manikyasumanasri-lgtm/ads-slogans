@@ -10,7 +10,7 @@ CORS(app)
 # Groq API configuration (Free tier available at console.groq.com)
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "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")
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_MODEL = "llama-3.3-70b-versatile"  # Free model on Groq
+GROQ_MODEL = "llama-3.3-70b-versatile"
 
 PLATFORM_SPECS = {
     "google": {
@@ -60,13 +60,23 @@ def call_groq(prompt: str, system_prompt: str = "") -> str:
         "model": GROQ_MODEL,
         "messages": messages,
         "temperature": 0.85,
-        "max_tokens": 2000
+        "max_tokens": 3000
     }
 
     response = requests.post(GROQ_API_URL, headers=headers, json=payload, timeout=60)
     response.raise_for_status()
     data = response.json()
     return data["choices"][0]["message"]["content"]
+
+
+def clean_json(text):
+    """Strip markdown fences if model wraps response in ```json ... ```"""
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("```")[1]
+        if text.startswith("json"):
+            text = text[4:]
+    return text.strip()
 
 
 @app.route("/")
@@ -92,12 +102,12 @@ def generate_ad_copy():
     system_prompt = """You are an elite growth marketing copywriter with 15+ years of experience creating 
 high-converting ad campaigns for Fortune 500 companies and viral startups. 
 You specialize in platform-specific ad copy that drives clicks, conversions, and brand recall.
-Always respond with valid JSON only. No markdown, no explanation, just the JSON object."""
+Always respond with valid JSON only. No markdown, no explanation, no code fences, just the raw JSON object."""
 
     results = {}
 
     # Generate slogans
-    slogan_prompt = f"""Generate {variations} powerful marketing slogans for this product.
+    slogan_prompt = f"""Generate exactly {variations} powerful marketing slogans for this product.
 
 Product: {product_name}
 Description: {product_description}
@@ -105,11 +115,12 @@ Target Audience: {target_audience or 'General consumers'}
 USPs: {unique_selling_points or 'Quality and value'}
 Tone: {tone_desc}
 
-Return JSON: {{"slogans": ["slogan1", "slogan2", "slogan3"]}}"""
+Return only this JSON with exactly {variations} slogans:
+{{"slogans": ["slogan1", "slogan2", "slogan3"]}}"""
 
     try:
         slogan_response = call_groq(slogan_prompt, system_prompt)
-        slogan_data = json.loads(slogan_response)
+        slogan_data = json.loads(clean_json(slogan_response))
         results["slogans"] = slogan_data.get("slogans", [])
     except Exception as e:
         results["slogans"] = [f"Error generating slogans: {str(e)}"]
@@ -118,7 +129,7 @@ Return JSON: {{"slogans": ["slogan1", "slogan2", "slogan3"]}}"""
     for platform in platforms:
 
         if platform == "google":
-            platform_prompt = f"""Generate {variations} Google Search Ad variations.
+            platform_prompt = f"""Generate exactly {variations} Google Search Ad variations.
 
 Product: {product_name}
 Description: {product_description}
@@ -131,8 +142,9 @@ Requirements:
 - Each description: max 90 characters
 - 3 headlines + 2 descriptions per variation
 - Include clear CTA in descriptions
+- Generate exactly {variations} variations
 
-Return JSON:
+Return only this JSON:
 {{
   "variations": [
     {{
@@ -145,7 +157,7 @@ Return JSON:
 }}"""
 
         elif platform == "instagram":
-            platform_prompt = f"""Generate {variations} Instagram Ad captions.
+            platform_prompt = f"""Generate exactly {variations} Instagram Ad caption variations.
 
 Product: {product_name}
 Description: {product_description}
@@ -154,13 +166,14 @@ USPs: {unique_selling_points or 'Quality and value'}
 Tone: {tone_desc}
 
 Requirements:
-- Engaging caption (max 2200 chars but aim for 150-300)
+- Engaging caption (aim for 150-300 chars)
 - Include relevant emojis
 - Strong hook in first line
 - 10-15 relevant hashtags
 - Clear CTA
+- Generate exactly {variations} variations
 
-Return JSON:
+Return only this JSON:
 {{
   "variations": [
     {{
@@ -174,7 +187,7 @@ Return JSON:
 }}"""
 
         elif platform == "facebook":
-            platform_prompt = f"""Generate {variations} Facebook Ad copy variations.
+            platform_prompt = f"""Generate exactly {variations} Facebook Ad copy variations.
 
 Product: {product_name}
 Description: {product_description}
@@ -183,13 +196,14 @@ USPs: {unique_selling_points or 'Quality and value'}
 Tone: {tone_desc}
 
 Requirements:
-- Primary text: max 125 characters (punchy)
+- Primary text: max 125 characters
 - Headline: max 40 characters
 - Link description: max 30 characters
 - Include social proof angle
 - Strong CTA button text
+- Generate exactly {variations} variations
 
-Return JSON:
+Return only this JSON:
 {{
   "variations": [
     {{
@@ -205,7 +219,7 @@ Return JSON:
 
         try:
             platform_response = call_groq(platform_prompt, system_prompt)
-            platform_data = json.loads(platform_response)
+            platform_data = json.loads(clean_json(platform_response))
             results[platform] = platform_data.get("variations", [])
         except Exception as e:
             results[platform] = [{"error": str(e)}]
@@ -217,11 +231,12 @@ Product: {product_name}
 Platforms: {', '.join(platforms)}
 Tone: {tone_desc}
 
-Return JSON: {{"tips": ["tip1", "tip2", "tip3", "tip4"]}}"""
+Return only this JSON:
+{{"tips": ["tip1", "tip2", "tip3", "tip4"]}}"""
 
     try:
         tips_response = call_groq(tips_prompt, system_prompt)
-        tips_data = json.loads(tips_response)
+        tips_data = json.loads(clean_json(tips_response))
         results["performance_tips"] = tips_data.get("tips", [])
     except Exception:
         results["performance_tips"] = []
@@ -246,7 +261,7 @@ def refine_copy():
         return jsonify({"error": "Original copy and feedback are required"}), 400
 
     system_prompt = """You are an elite marketing copywriter. Refine ad copy based on feedback.
-Return only valid JSON."""
+Return only valid JSON. No markdown, no code fences."""
 
     prompt = f"""Refine this ad copy based on the feedback provided.
 
@@ -255,11 +270,12 @@ Original Copy: {original_copy}
 Feedback: {feedback}
 Tone: {TONE_DESCRIPTORS.get(tone, tone)}
 
-Return JSON: {{"refined_copy": "improved version here", "changes_made": ["change1", "change2"]}}"""
+Return only this JSON:
+{{"refined_copy": "improved version here", "changes_made": ["change1", "change2"]}}"""
 
     try:
         response = call_groq(prompt, system_prompt)
-        result = json.loads(response)
+        result = json.loads(clean_json(response))
         return jsonify({"success": True, "result": result})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
